@@ -40,6 +40,8 @@ test('requests without a valid token never reach the database', async () => {
   assert.equal(get.statusCode, 404);
   const json = await app.inject({ method: 'PUT', url: `/v1/trousseau/${id}`, headers: { authorization: 'Bearer ' + token(), 'content-type': 'application/json' }, payload: '{}' });
   assert.equal(json.statusCode, 415);
+  const big = await app.inject({ method: 'PUT', url: `/v1/trousseau/${id}`, headers: { authorization: 'Bearer ' + token(), 'content-type': 'application/octet-stream' }, payload: bundle(id, 70 * 1024) });
+  assert.equal(big.statusCode, 413, 'an oversized backup is a client error, not a server failure');
   await app.close();
 });
 

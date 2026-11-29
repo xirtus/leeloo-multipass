@@ -22,6 +22,9 @@ export async function registerPassportRoutes(app: FastifyInstance, options: Pass
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ApiError) return reply.status(error.statusCode).send({ error: error.code, message: error.message, ...(error.statusCode === 401 ? { signInUrl: getConfig().signInUrl } : {}) });
     if (error instanceof ZodError) return reply.status(400).send({ error: 'invalid_payload', message: 'Connection fields are invalid.' });
+    // Fastify's own request errors (body too large, wrong content type) keep their 4xx status.
+    const fastifyCode = (error as { code?: unknown }).code, status = (error as { statusCode?: unknown }).statusCode;
+    if (typeof fastifyCode === 'string' && fastifyCode.startsWith('FST_ERR_CTP_') && typeof status === 'number' && status >= 400 && status < 500) return reply.status(status).send({ error: 'invalid_request', message: status === 413 ? 'The request body is too large.' : 'The request body could not be read.' });
     // Do not serialize provider errors, request URLs, authorization codes or credentials.
     request.log.warn({ code: 'passport_request_failed' }, 'Passport operation did not complete');
     return reply.status(500).send({ error: 'passport_request_failed', message: 'The Passport operation could not complete. Check the provider and try again.' });
