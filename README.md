@@ -31,7 +31,7 @@ Screenshots use fictional demonstration accounts and verification states; they d
 - Saved HTTPS profile references, visibly distinct from verified ownership.
 - Principal-isolated storage, expiring single-use flow state, encrypted pending credentials, and unique verified-subject binding.
 
-Native MiAuth, IndieAuth, Nostr signer proofs, profile sync, a client-encrypted vault and third-party IdP login are future adapters/components. Directory entries identify networks and available profile-reference/proof paths; they do not turn every network into an implemented native login.
+Sealed device backups (Leeloo Trousseau, `/v1/trousseau/:id`) store ciphertext a device seals under its own recovery-phrase key; Passport keeps only a hash of the derived access token and never sees the key or contents. Native MiAuth, IndieAuth, Nostr signer proofs, profile sync and third-party IdP login are future adapters/components. Directory entries identify networks and available profile-reference/proof paths; they do not turn every network into an implemented native login.
 
 ## Requirements
 
