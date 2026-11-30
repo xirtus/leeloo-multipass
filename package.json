@@ -10,7 +10,12 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./network-accounts": {
+      "types": "./dist/lib/network-accounts.d.ts",
+      "import": "./dist/lib/network-accounts.js"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
@@ -23,7 +28,8 @@
     "build": "tsc -p tsconfig.json && node scripts/copy-ui.mjs",
     "test": "node --test --experimental-strip-types test/*.test.ts",
     "migrate": "node dist/lib/migrate.js",
-    "check": "node --check src/ui/networks.js"
+    "check": "node --check src/ui/networks.js",
+    "prepare": "npm run build"
   },
   "engines": {
     "node": ">=22"
