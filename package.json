@@ -35,22 +35,23 @@
     "node": ">=22"
   },
   "peerDependencies": {
-    "fastify": "^5.0.0",
-    "@fastify/cookie": "^11.0.0"
+    "@fastify/cookie": "^11.0.0",
+    "fastify": "^5.0.0"
   },
   "dependencies": {
     "@atproto/oauth-client-node": "0.5.16",
+    "@simplewebauthn/server": "^13.3.3",
     "ipaddr.js": "^2.5.0",
-    "undici": "^7.30.2",
     "pg": "^8.13.1",
+    "undici": "^7.30.2",
     "zod": "^3.24.1"
   },
   "devDependencies": {
-    "fastify": "^5.12.1",
     "@fastify/cookie": "^11.1.2",
-    "typescript": "^5.9.3",
     "@types/node": "^22.10.5",
-    "@types/pg": "^8.11.10"
+    "@types/pg": "^8.11.10",
+    "fastify": "^5.12.1",
+    "typescript": "^5.9.3"
   },
   "repository": {
     "type": "git",
