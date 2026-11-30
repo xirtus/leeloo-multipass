@@ -22,7 +22,7 @@ export async function registerPassportRoutes(app: FastifyInstance, options: Pass
   if (!app.hasRequestDecorator('cookies')) throw Error('Register @fastify/cookie before the Passport plugin.');
   if (typeof options.authenticate !== 'function') throw Error('A host-authenticated session adapter is required.');
   app.setErrorHandler((error, request, reply) => {
-    if (error instanceof ApiError) return reply.status(error.statusCode).send({ error: error.code, message: error.message, ...(error.statusCode === 401 ? { signInUrl: getConfig().signInUrl } : {}) });
+    if (error instanceof ApiError) return reply.status(error.statusCode).send({ error: error.code, message: error.message, ...(error.statusCode === 401 && error.code === 'unauthenticated' ? { signInUrl: getConfig().signInUrl } : {}) });
     if (error instanceof ZodError) return reply.status(400).send({ error: 'invalid_payload', message: 'Connection fields are invalid.' });
     // Fastify's own request errors (body too large, wrong content type) keep their 4xx status.
     const fastifyCode = (error as { code?: unknown }).code, status = (error as { statusCode?: unknown }).statusCode;

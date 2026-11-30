@@ -36,6 +36,8 @@ test('requests without a valid token never reach the database', async () => {
   const id = '00112233aabbccdd';
   const put = await app.inject({ method: 'PUT', url: `/v1/trousseau/${id}`, headers: { 'content-type': 'application/octet-stream' }, payload: bundle(id) });
   assert.equal(put.statusCode, 401);
+  // The recovery phrase is the capability here: a host sign-in link would not help.
+  assert.equal(put.json().error, 'trousseau_token'); assert.equal(put.json().signInUrl, undefined);
   const get = await app.inject({ url: `/v1/trousseau/not-an-id`, headers: { authorization: 'Bearer ' + token() } });
   assert.equal(get.statusCode, 404);
   const json = await app.inject({ method: 'PUT', url: `/v1/trousseau/${id}`, headers: { authorization: 'Bearer ' + token(), 'content-type': 'application/json' }, payload: '{}' });
