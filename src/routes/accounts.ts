@@ -62,6 +62,13 @@ export async function openLeelooSession(reply: FastifyReply, principalId: string
   reply.setCookie(SESSION_COOKIE, token, cookieOptions(SESSION_DAYS * 86400));
 }
 
+/** End this request's Leeloo session, if any, and clear its cookie (for a host's own sign-out). */
+export async function closeLeelooSession(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const token = request.cookies?.[SESSION_COOKIE];
+  if (typeof token === 'string' && TOKEN.test(token)) await query('DELETE FROM passport_sessions WHERE token_hash=$1', [hash(token)]);
+  reply.clearCookie(SESSION_COOKIE, cookieOptions());
+}
+
 const audit = (principalId: string, action: string, target: string | null) =>
   query('INSERT INTO passport_audit_events(principal_id,action,target) VALUES($1,$2,$3)', [principalId, action, target]);
 
@@ -170,9 +177,7 @@ export function registerAccountRoutes(app: FastifyInstance, deps: { requireSessi
 
   app.post('/v1/account/sign-out', async (req, reply) => {
     sameOrigin(req);
-    const token = req.cookies?.[SESSION_COOKIE];
-    if (typeof token === 'string' && TOKEN.test(token)) await query('DELETE FROM passport_sessions WHERE token_hash=$1', [hash(token)]);
-    reply.clearCookie(SESSION_COOKIE, cookieOptions());
+    await closeLeelooSession(req, reply);
     return noStore(reply).status(204).send();
   });
 }
