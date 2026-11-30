@@ -5,7 +5,7 @@
 
 A reusable account-linking Passport core for Fastify and PostgreSQL. It provides a stamp-book UI, saved external identities, provider ownership checks, encrypted short-lived authorization state, and signed ActivityPub profile retrieval. It is independent of any game database and has no required hosted service.
 
-The browser launcher lives in the separate `leeloo-multipass-sdk` project. This core does not issue third-party sign-in assertions or implement a new identity provider. The package is `private` to prevent accidental npm publication while the initial public source release is reviewed.
+The browser launcher lives in the separate `leeloo-multipass-sdk` project. The core holds Leeloo accounts: a person signs in with passkeys (WebAuthn), and linked networks such as Matrix stay identities on the same account. It does not yet issue third-party sign-in assertions; Sign in with Leeloo for other apps is planned as a standard OIDC provider. The package is `private` to prevent accidental npm publication while the initial public source release is reviewed.
 
 ## Interface
 
@@ -29,6 +29,7 @@ Screenshots use fictional demonstration accounts and verification states; they d
 - Matrix browser SSO on homeservers that expose it; the returned Matrix ID is checked and the temporary device session is logged out.
 - Threads and ActivityPub public-profile proof through WebFinger, signed actor retrieval and a one-time code placed in the public bio.
 - Saved HTTPS profile references, visibly distinct from verified ownership.
+- Leeloo accounts: passkeys added while signed in, discoverable passkey sign-in, hashed 30-day sessions (`/v1/account/*`). Hosts can accept the session with `leelooSession(request)`.
 - Principal-isolated storage, expiring single-use flow state, encrypted pending credentials, and unique verified-subject binding.
 
 Sealed device backups (Leeloo Trousseau, `/v1/trousseau/:id`) store ciphertext a device seals under its own recovery-phrase key; Passport keeps only a hash of the derived access token and never sees the key or contents. Native MiAuth, IndieAuth, Nostr signer proofs, profile sync and third-party IdP login are future adapters/components. Directory entries identify networks and available profile-reference/proof paths; they do not turn every network into an implemented native login.
@@ -51,6 +52,7 @@ Configure one installation using host-side environment variables or equivalent p
 | `MULTIPASS_DATABASE_URL` | Required PostgreSQL connection string for a dedicated Multipass database |
 | `MULTIPASS_EMBED_ORIGINS` | Optional comma-separated exact HTTPS origins allowed to frame the UI; default is same-origin only |
 | `MULTIPASS_SIGN_IN_URL` | Host application's login URL; defaults to `/login` on the configured public origin |
+| `MULTIPASS_SESSION_COOKIE_DOMAIN` | Optional parent domain for the Leeloo session cookie (such as `.example.com`); default host-only |
 
 For example, generate the storage secret on the host with `openssl rand -hex 32`. Do not commit its output. Preserve that key and the database across deployments: changing the key without a migration makes existing encrypted state and the ActivityPub signing key unreadable.
 

@@ -5,6 +5,7 @@ export interface PassportConfig {
   databaseUrl: string;
   frameAncestors: readonly string[];
   signInUrl: string;
+  sessionCookieDomain?: string;
 }
 export interface PassportConfigInput {
   publicUrl?: string;
@@ -12,6 +13,8 @@ export interface PassportConfigInput {
   databaseUrl?: string;
   allowedEmbedOrigins?: string[];
   signInUrl?: string;
+  /** Share the Leeloo session cookie with sibling hosts, e.g. `.example.com` for `passport.example.com`. Default: host-only. */
+  sessionCookieDomain?: string;
 }
 let active: Readonly<PassportConfig> | undefined;
 function origin(value: string, field: string): string {
@@ -32,7 +35,10 @@ export function resolveConfig(input: PassportConfigInput = {}): PassportConfig {
   const signIn = input.signInUrl ?? process.env.MULTIPASS_SIGN_IN_URL ?? '/login';
   const signInUrl = new URL(signIn, publicUrl);
   if (signInUrl.protocol !== 'https:' || signInUrl.username || signInUrl.password) throw new ApiError(500, 'configuration_error', 'Host sign-in URL must use HTTPS without URL credentials.');
-  return { publicUrl, storageKey, databaseUrl, frameAncestors: Object.freeze(["'self'", ...embedded.map(value => origin(value, 'Embedding origin'))]), signInUrl: signInUrl.href };
+  const cookieDomain = (input.sessionCookieDomain ?? process.env.MULTIPASS_SESSION_COOKIE_DOMAIN ?? '').trim().toLowerCase();
+  const host = new URL(publicUrl).hostname;
+  if (cookieDomain && (!/^\.?[a-z0-9.-]+\.[a-z]{2,}$/.test(cookieDomain) || !(host === cookieDomain.replace(/^\./, '') || host.endsWith('.' + cookieDomain.replace(/^\./, ''))))) throw new ApiError(500, 'configuration_error', 'The session cookie domain must be the Passport host or one of its parent domains.');
+  return { ...(cookieDomain ? { sessionCookieDomain: cookieDomain } : {}), publicUrl, storageKey, databaseUrl, frameAncestors: Object.freeze(["'self'", ...embedded.map(value => origin(value, 'Embedding origin'))]), signInUrl: signInUrl.href };
 }
 /** One installation/database per process. Use separate processes for tenants. */
 export function configurePassport(input: PassportConfigInput = {}): Readonly<PassportConfig> {
