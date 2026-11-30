@@ -8,6 +8,8 @@ import { ApiError } from './lib/types.ts';
 export { migrate } from './lib/migrate.ts';
 export { closePool } from './lib/db.ts';
 export { ApiError } from './lib/types.ts';
+export { configurePassport, getConfig, type PassportConfig, type PassportConfigInput } from './lib/config.ts';
+export { unseal } from './lib/network-accounts.ts';
 export { TROUSSEAU_MAX_BYTES } from './routes/trousseau.ts';
 export type { NetworkProvider } from './lib/network-accounts.ts';
 export interface AuthenticatedPrincipal { principalId: string; }

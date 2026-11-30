@@ -60,6 +60,16 @@ npm run migrate
 
 The migration creates only `passport_principals`, network/state/audit tables and its own migration history. Host account IDs are opaque text; there are no player, game, score, inventory or wallet dependencies.
 
+## Install in a host application
+
+The package is not published to npm. Hosts install it from Git, pinned to a commit; npm runs the `prepare` script, which builds `dist/` from the TypeScript sources:
+
+```sh
+npm install --save "leeloo-multipass@git+https://github.com/xirtus/leeloo-multipass.git#<full-commit-sha>"
+```
+
+Do not vendor or hand-copy the core into a host. Change it here, then move the host's pin. Besides the main entry, `leeloo-multipass/network-accounts` exposes the stamp helpers (`networkAccount`, `saveNetwork`, `stateStore`, `seal`, `unseal`) for host integration tests.
+
 ## Register with a host application
 
 ```js
