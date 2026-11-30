@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { tx, closePool } from './db.ts';
 export async function migrate(): Promise<string[]> {
   const root = new URL('../../migrations/', import.meta.url);
@@ -18,6 +19,8 @@ export async function migrate(): Promise<string[]> {
     return applied;
   });
 }
-if (/\/migrate\.(ts|js)$/.test(process.argv[1] ?? '')) {
+// Run only when this file itself is the entry script, never when a host's own
+// migrate.ts imports the package.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try { console.log(JSON.stringify({ applied: await migrate() })); } finally { await closePool(); }
 }
