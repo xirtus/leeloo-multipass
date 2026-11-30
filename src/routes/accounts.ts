@@ -32,6 +32,10 @@ const registrations = stateStore<Registration>('passkey-register:', 300);
 const signIns = stateStore<SignIn>('passkey-sign-in:', 300);
 
 const rpID = () => new URL(getConfig().publicUrl).hostname;
+// WebAuthn caps user.id at 64 bytes and principals can be 200 characters, so the
+// handle is a domain-separated SHA-256 of the principal. Sign-in looks the passkey
+// up by credential id, never by this handle.
+const userHandle = (principalId: string) => new Uint8Array(createHash('sha256').update('leeloo-webauthn-user\0' + principalId).digest());
 const hash = (token: string) => createHash('sha256').update(token).digest();
 const noStore = (reply: FastifyReply) => reply.header('cache-control', 'no-store');
 const flowId = z.string().regex(/^[A-Za-z0-9_-]{32}$/);
@@ -105,10 +109,10 @@ export function registerAccountRoutes(app: FastifyInstance, deps: { requireSessi
     const existing = (await query<{ credential_id: string; transports: string[] }>('SELECT credential_id,transports FROM passport_passkeys WHERE principal_id=$1', [principalId])).rows;
     const name = row?.display_name ?? 'Leeloo account';
     const options = await generateRegistrationOptions({
-      rpName: RP_NAME, rpID: rpID(), userID: new TextEncoder().encode(principalId), userName: name, userDisplayName: name,
+      rpName: RP_NAME, rpID: rpID(), userID: userHandle(principalId), userName: name, userDisplayName: name,
       attestationType: 'none',
       excludeCredentials: existing.map(c => ({ id: c.credential_id, transports: c.transports as AuthenticatorTransportFuture[] })),
-      authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+      authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
     });
     const flow = randomBytes(24).toString('base64url');
     await registrations.set(flow, { principalId, challenge: options.challenge });
@@ -135,19 +139,21 @@ export function registerAccountRoutes(app: FastifyInstance, deps: { requireSessi
     return noStore(reply).status(201).send({ id: credential.id });
   });
 
-  app.delete('/v1/account/passkeys/:id', async (req: FastifyRequest<{ Params: { id: string } }>, reply) => {
+  // Credential ids can be longer than a path parameter allows, so it travels in the body.
+  app.post('/v1/account/passkeys/remove', async (req, reply) => {
     sameOrigin(req);
     const { principalId } = await owner(req);
-    const done = await query('DELETE FROM passport_passkeys WHERE credential_id=$1 AND principal_id=$2', [req.params.id, principalId]);
+    const { id } = z.object({ id: z.string().min(16).max(1400) }).parse(req.body);
+    const done = await query('DELETE FROM passport_passkeys WHERE credential_id=$1 AND principal_id=$2', [id, principalId]);
     if (!done.rowCount) throw new ApiError(404, 'passkey_not_found', 'No such passkey on this account.');
-    await audit(principalId, 'passkey_removed', req.params.id);
+    await audit(principalId, 'passkey_removed', id);
     return noStore(reply).status(204).send();
   });
 
-  // Sign-in: discoverable passkeys, so no account name is typed or revealed.
+  // Sign-in: discoverable passkeys with user verification, so no account name is typed or revealed.
   app.post('/v1/account/sign-in/options', async (req, reply) => {
     sameOrigin(req);
-    const options = await generateAuthenticationOptions({ rpID: rpID(), userVerification: 'preferred' });
+    const options = await generateAuthenticationOptions({ rpID: rpID(), userVerification: 'required' });
     const flow = randomBytes(24).toString('base64url');
     await signIns.set(flow, { challenge: options.challenge });
     return noStore(reply).send({ flow, options });

@@ -25,10 +25,10 @@ const b64 = (b: Buffer) => b.toString('base64url');
 
 class SoftPasskey {
   keys = generateKeyPairSync('ec', { namedCurve: 'P-256' });
-  id = randomBytes(32);
+  id: Buffer;
   counter = 0;
   rpID: string; origin: string;
-  constructor(rpID: string, origin: string) { this.rpID = rpID; this.origin = origin; }
+  constructor(rpID: string, origin: string, idLength = 32) { this.rpID = rpID; this.origin = origin; this.id = randomBytes(idLength); }
   private rpHash() { return createHash('sha256').update(this.rpID).digest(); }
   private client(type: string, challenge: string) { return Buffer.from(JSON.stringify({ type, challenge, origin: this.origin, crossOrigin: false })); }
   create(challenge: string) {
@@ -40,9 +40,9 @@ class SoftPasskey {
     return { id: b64(this.id), rawId: b64(this.id), type: 'public-key', clientExtensionResults: {},
       response: { clientDataJSON: b64(this.client('webauthn.create', challenge)), attestationObject: b64(attestationObject), transports: ['internal'] } };
   }
-  get(challenge: string, userHandle: string) {
+  get(challenge: string, userHandle: string, flags = 0x05) {
     const count = Buffer.alloc(4); count.writeUInt32BE(++this.counter);
-    const authData = Buffer.concat([this.rpHash(), Buffer.from([0x05]), count]);
+    const authData = Buffer.concat([this.rpHash(), Buffer.from([flags]), count]);
     const clientDataJSON = this.client('webauthn.get', challenge);
     const signature = sign('sha256', Buffer.concat([authData, createHash('sha256').update(clientDataJSON).digest()]), this.keys.privateKey);
     return { id: b64(this.id), rawId: b64(this.id), type: 'public-key', clientExtensionResults: {},
@@ -53,7 +53,8 @@ class SoftPasskey {
 describe('Leeloo accounts: passkeys and sessions', { skip: process.env.MULTIPASS_RUN_DATABASE_TESTS !== '1' }, () => {
   const origin = process.env.MULTIPASS_PUBLIC_URL!;
   const headers = { origin };
-  const player = 'host-account:' + randomUUID();
+  // Long on purpose: principals may be 200 characters, WebAuthn user ids only 64 bytes.
+  const player = 'host-account:' + randomUUID() + ':' + 'x'.repeat(140);
   let hostSignedIn = true;
   const app = Fastify({ logger: false });
   const passkey = new SoftPasskey(new URL(origin).hostname, origin);
@@ -72,6 +73,8 @@ describe('Leeloo accounts: passkeys and sessions', { skip: process.env.MULTIPASS
     const { flow, options } = start.json();
     assert.equal(options.rp.id, new URL(origin).hostname);
     assert.equal(options.authenticatorSelection.residentKey, 'required');
+    assert.equal(options.authenticatorSelection.userVerification, 'required');
+    assert.equal(Buffer.from(options.user.id, 'base64url').length, 32, 'user handle is a bounded hash');
     const done = await app.inject({ method: 'POST', url: '/v1/account/passkeys', headers, payload: { flow, response: passkey.create(options.challenge), label: 'Test phone' } });
     assert.equal(done.statusCode, 201, done.body);
     const again = await app.inject({ method: 'POST', url: '/v1/account/passkeys', headers, payload: { flow, response: passkey.create(options.challenge) } });
@@ -111,6 +114,23 @@ describe('Leeloo accounts: passkeys and sessions', { skip: process.env.MULTIPASS
     const forged = (await app.inject({ method: 'POST', url: '/v1/account/sign-in/options', headers })).json();
     const wrongChallenge = passkey.get('not-the-challenge', b64(Buffer.from(player)));
     assert.equal((await app.inject({ method: 'POST', url: '/v1/account/sign-in', headers, payload: { flow: forged.flow, response: wrongChallenge } })).statusCode, 401);
+  });
+
+  test('a passkey without user verification is refused', async () => {
+    const start = (await app.inject({ method: 'POST', url: '/v1/account/sign-in/options', headers })).json();
+    const response = passkey.get(start.options.challenge, b64(Buffer.from(player)), 0x01);
+    assert.equal((await app.inject({ method: 'POST', url: '/v1/account/sign-in', headers, payload: { flow: start.flow, response } })).statusCode, 401);
+  });
+
+  test('a long credential id can be removed', async () => {
+    hostSignedIn = true;
+    const extra = new SoftPasskey(new URL(origin).hostname, origin, 300);
+    const start = (await app.inject({ method: 'POST', url: '/v1/account/passkeys/options', headers })).json();
+    assert.equal((await app.inject({ method: 'POST', url: '/v1/account/passkeys', headers, payload: { flow: start.flow, response: extra.create(start.options.challenge) } })).statusCode, 201);
+    const removed = await app.inject({ method: 'POST', url: '/v1/account/passkeys/remove', headers, payload: { id: b64(extra.id) } });
+    assert.equal(removed.statusCode, 204, removed.body);
+    assert.equal((await app.inject({ url: '/v1/account' })).json().passkeys.length, 1);
+    hostSignedIn = false;
   });
 
   test('sign-out ends the session', async () => {
